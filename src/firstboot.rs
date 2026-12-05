@@ -3,8 +3,8 @@
 //!
 //! The image ships a config with no API_TOKEN line. On the first start a token
 //! is generated, stored in the root-only config, and copied to the boot
-//! partition so it can be read by putting the SD card in any computer. The
-//! Bluetooth setup page can also read it until the device is claimed.
+//! partition so it can be read by putting the SD card in any computer. It is
+//! deliberately not served over Bluetooth, which anyone in range can read.
 
 use std::fs;
 use std::io::{self, Write};
@@ -40,10 +40,7 @@ pub fn ensure_token(config_file: &Path, boot_dir: Option<&Path>) -> io::Result<O
         return Ok(None);
     }
     let token = new_token();
-    update_env_file(
-        config_file,
-        &[("API_TOKEN", &token), ("GUIDENCO_CLAIMED", "0")],
-    )?;
+    update_env_file(config_file, &[("API_TOKEN", &token)])?;
     if let Some(dir) = boot_dir {
         if let Err(e) = write_token_file(dir, &token) {
             tracing::warn!("[firstboot] could not copy the token to the boot partition: {e}");
@@ -63,11 +60,6 @@ fn write_token_file(dir: &Path, token: &str) -> io::Result<()> {
         "To use your own, add API_TOKEN=... to guidenco.txt on this partition."
     )?;
     f.sync_all()
-}
-
-/// Record that the token has been handed over, so Bluetooth stops showing it.
-pub fn save_claim(config_file: &Path) -> io::Result<()> {
-    update_env_file(config_file, &[("GUIDENCO_CLAIMED", "1")])
 }
 
 /// Clear the rfkill soft block on Wi-Fi and Bluetooth, which Raspberry Pi OS
@@ -123,7 +115,6 @@ mod tests {
         let map: HashMap<_, _> = parse_env(&text).into_iter().collect();
         let c = Config::from_map(&map);
         assert_eq!(c.api_token, token);
-        assert!(!c.claimed);
         assert!(fs::read_to_string(d.join(TOKEN_FILE))
             .unwrap()
             .starts_with(&token));
@@ -132,11 +123,6 @@ mod tests {
             None,
             "never regenerated"
         );
-        save_claim(&cfg).unwrap();
-        let map: HashMap<_, _> = parse_env(&fs::read_to_string(&cfg).unwrap())
-            .into_iter()
-            .collect();
-        assert!(Config::from_map(&map).claimed);
         let _ = fs::remove_dir_all(&d);
     }
 

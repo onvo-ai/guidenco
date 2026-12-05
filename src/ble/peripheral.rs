@@ -103,19 +103,11 @@ pub async fn run(setup: Arc<SetupService>) -> bluer::Result<()> {
         write: write(move |v| s.handle_wifi(&v)),
         ..Default::default()
     };
-    let (s1, s2) = (setup.clone(), setup.clone());
-    let claim = Characteristic {
-        uuid: uuid(CLAIM_UUID),
-        read: read(move || s1.claim_payload()),
-        write: write(move |_| s2.handle_claim()),
-        ..Default::default()
-    };
-
     let app = Application {
         services: vec![Service {
             uuid: uuid(SERVICE_UUID),
             primary: true,
-            characteristics: vec![status, networks, scan, wifi, claim],
+            characteristics: vec![status, networks, scan, wifi],
             ..Default::default()
         }],
         ..Default::default()

@@ -26,17 +26,17 @@ access software at all.
 3. Connect the target's HDMI to the capture adapter and the Pi's USB **data**
    port to the target, then power the Pi. First boot takes a couple of minutes.
 4. Open <https://onvo-ai.github.io/guidenco/> in Chrome or Edge and connect
-   over Bluetooth. Set Wi-Fi there if you didn't in Imager. The page shows this
-   device's token and the public URL, and gives you the command below.
+   over Bluetooth. Set Wi-Fi there if you didn't in Imager. The page shows the
+   public URL and the command below; the token is on the SD card.
 
 No SSH, no installer. The image is stock Raspberry Pi OS Lite (64-bit) plus one
 5.7 MB binary, `cloudflared`, a systemd unit and the boot overlays. Capture
 hardware (HDMI-to-CSI adapter or USB capture card) is detected at start.
 
 Each device makes its own API token on first boot; none is baked into the
-image. It is shown over Bluetooth until you confirm you've saved it, and is
-always in `guidenco-token.txt` on the SD card's boot partition, which any
-computer can read.
+image. It is written to `guidenco-token.txt` on the SD card's boot partition,
+which any computer can read. It is never sent over Bluetooth, because the
+setup service needs no pairing and anyone in range could read it.
 
 ## Connecting Claude
 
@@ -45,8 +45,7 @@ claude mcp add --transport http guidenco http://<pi>:8080/mcp \
   --header "Authorization: Bearer $TOKEN"
 ```
 
-The token is in `guidenco-token.txt` on the SD card and on the Bluetooth setup
-page.
+The token is in `guidenco-token.txt` on the SD card's boot partition.
 The repository also carries a skill in `skill/guidenco/` covering the
 screenshot-act-verify loop and what to check when the bridge misbehaves.
 
@@ -123,9 +122,8 @@ at all — and read the current tunnel URL, which otherwise there is no way to
 learn.
 
 Host `web/index.html` anywhere with HTTPS (GitHub Pages works), open it, and
-connect. It sets Wi-Fi, shows the live status and tunnel URL, and shows the
-token until you press "I've saved the token", after which the token is only on
-the SD card.
+connect. It sets Wi-Fi and shows the live status and tunnel URL. The token is
+not served over Bluetooth; read it from the SD card.
 
 **Chrome or Edge only.** Web Bluetooth does not exist in Safari or Firefox, and
 no browser on iOS has it. The Wi-Fi password is write-only over BLE and is never

@@ -65,7 +65,6 @@ pub struct Config {
     pub mouse_move_per_root_px_ms: f64,
     pub mouse_move_max_ms: f64,
     pub mouse_step_ms: f64,
-    pub claimed: bool,
 }
 
 impl Default for Config {
@@ -106,12 +105,7 @@ impl Config {
         }
         if let Some(dir) = boot_dir() {
             if let Ok(text) = std::fs::read_to_string(dir.join(BOOT_SETTINGS)) {
-                // The claim is the device's own record, not a user setting.
-                map.extend(
-                    parse_env(&text)
-                        .into_iter()
-                        .filter(|(k, _)| k != "GUIDENCO_CLAIMED"),
-                );
+                map.extend(parse_env(&text));
             }
         }
         map.extend(std::env::vars());
@@ -158,7 +152,6 @@ impl Config {
             mouse_move_per_root_px_ms: num(map, "MOUSE_MOVE_PER_ROOT_PX_MS", 14.0),
             mouse_move_max_ms: num(map, "MOUSE_MOVE_MAX_MS", 600.0),
             mouse_step_ms: num(map, "MOUSE_STEP_MS", 8.0),
-            claimed: lower("GUIDENCO_CLAIMED", "1") != "0",
         }
     }
 }

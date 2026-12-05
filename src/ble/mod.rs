@@ -5,12 +5,11 @@
 //!   networks  read          JSON: nearby SSIDs from the last scan
 //!   scan      write         anything, to trigger a fresh scan
 //!   wifi      write         JSON {"ssid": "...", "psk": "..."} to join
-//!   claim     read, write   JSON {"claimed": false, "token": "..."} until
-//!                           someone writes to it, then {"claimed": true}
 //!
 //! The Wi-Fi password is write-only, so a browser that pairs later cannot read
-//! it back. The token is readable only until the device is claimed; after that
-//! it is on the SD card's boot partition and nowhere else.
+//! it back. The API token is never served here: these characteristics need no
+//! pairing, so anyone in radio range could read them. It is on the SD card's
+//! boot partition instead.
 //!
 //! This file holds the behaviour and is tested without Bluetooth; the BlueZ
 //! plumbing is in `peripheral`.
@@ -32,7 +31,6 @@ pub const STATUS_UUID: &str = "6e6c1001-b5a3-f393-e0a9-e50e24dcca9e";
 pub const NETWORKS_UUID: &str = "6e6c1002-b5a3-f393-e0a9-e50e24dcca9e";
 pub const SCAN_UUID: &str = "6e6c1003-b5a3-f393-e0a9-e50e24dcca9e";
 pub const WIFI_UUID: &str = "6e6c1004-b5a3-f393-e0a9-e50e24dcca9e";
-pub const CLAIM_UUID: &str = "6e6c1005-b5a3-f393-e0a9-e50e24dcca9e";
 
 /// A BLE attribute value is capped at 512 bytes; payloads are kept under it
 /// rather than implementing long reads.
@@ -147,17 +145,11 @@ pub fn join_network(ssid: &str, psk: Option<&str>) -> (bool, String) {
     }
 }
 
-/// Persists the claim, so a reboot does not hand the token out again.
-pub type ClaimSaver = Box<dyn Fn() -> std::io::Result<()> + Send + Sync>;
-
 pub struct SetupService {
     state: Box<dyn Fn() -> Map<String, Value> + Send + Sync>,
     pub name: String,
     networks: Mutex<Vec<Value>>,
     last_result: Mutex<Value>,
-    token: Option<String>,
-    claimed: Mutex<bool>,
-    save_claim: ClaimSaver,
     /// Bumped whenever the status document may have changed, so a subscribed
     /// browser is told.
     pub changed: watch::Sender<u64>,
@@ -167,18 +159,12 @@ impl SetupService {
     pub fn new(
         state: impl Fn() -> Map<String, Value> + Send + Sync + 'static,
         name: &str,
-        token: Option<String>,
-        claimed: bool,
-        save_claim: ClaimSaver,
     ) -> Arc<SetupService> {
         Arc::new(SetupService {
             state: Box::new(state),
             name: name.to_string(),
             networks: Mutex::default(),
             last_result: Mutex::new(json!({})),
-            token: token.filter(|t| !t.is_empty()),
-            claimed: Mutex::new(claimed),
-            save_claim,
             changed: watch::channel(0).0,
         })
     }
@@ -239,31 +225,6 @@ impl SetupService {
             body = encode(&Value::Array(networks.clone()));
         }
         body
-    }
-
-    pub fn claim_payload(&self) -> Vec<u8> {
-        let claimed = *self.claimed.lock().unwrap();
-        match (&self.token, claimed) {
-            (Some(t), false) => encode(&json!({"claimed": false, "token": t})),
-            (None, _) => encode(&json!({"claimed": true, "token": null, "open": true})),
-            (Some(_), true) => encode(&json!({"claimed": true})),
-        }
-    }
-
-    /// Mark the device claimed: the token stops being readable over the air.
-    pub fn handle_claim(&self) {
-        let mut claimed = self.claimed.lock().unwrap();
-        if *claimed {
-            return;
-        }
-        *claimed = true;
-        drop(claimed);
-        if let Err(e) = (self.save_claim)() {
-            tracing::error!("[ble] could not save the claim: {e}");
-        }
-        tracing::info!("[ble] device claimed; the token is no longer readable over Bluetooth");
-        *self.last_result.lock().unwrap() = json!({"action": "claim", "ok": true});
-        self.notify_changed();
     }
 
     pub fn set_networks(&self, networks: Vec<Value>) {
@@ -341,13 +302,7 @@ mod tests {
     }
 
     fn service(over: Vec<(&'static str, Value)>) -> Arc<SetupService> {
-        SetupService::new(
-            move || state(&over),
-            "guidenco",
-            Some("tok".into()),
-            false,
-            Box::new(|| Ok(())),
-        )
+        SetupService::new(move || state(&over), "guidenco")
     }
 
     fn parse(b: &[u8]) -> Value {
@@ -422,37 +377,12 @@ mod tests {
     }
 
     #[test]
-    fn the_token_is_readable_only_until_claimed() {
-        let saved = Arc::new(Mutex::new(0));
-        let s2 = saved.clone();
-        let s = SetupService::new(
-            || state(&[]),
-            "g",
-            Some("abc".into()),
-            false,
-            Box::new(move || {
-                *s2.lock().unwrap() += 1;
-                Ok(())
-            }),
-        );
-        assert_eq!(
-            parse(&s.claim_payload()),
-            json!({"claimed": false, "token": "abc"})
-        );
-        s.handle_claim();
-        s.handle_claim();
-        assert_eq!(parse(&s.claim_payload()), json!({"claimed": true}));
-        assert_eq!(*saved.lock().unwrap(), 1, "the claim is saved once");
-        let claimed = SetupService::new(
-            || state(&[]),
-            "g",
-            Some("abc".into()),
-            true,
-            Box::new(|| Ok(())),
-        );
-        assert!(!String::from_utf8(claimed.claim_payload())
-            .unwrap()
-            .contains("abc"));
+    fn nothing_served_over_bluetooth_carries_the_token() {
+        // The service is never given the token, so it cannot leak it; the
+        // status document is built only from the state callback's fields.
+        let s = service(vec![]);
+        let status = parse(&s.status_payload());
+        assert!(status.get("token").is_none());
     }
 
     #[test]

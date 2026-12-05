@@ -95,8 +95,9 @@
         of minutes.</li>
     </ol>
     <p class="note">
-      Each Pi makes its own API token on first boot. Read it below, or from
-      <code>guidenco-token.txt</code> on the SD card.
+      Each Pi makes its own API token on first boot and writes it to
+      <code>guidenco-token.txt</code> on the SD card. Put the card in any
+      computer to read it. It is never sent over Bluetooth.
     </p>
   </div>
 
@@ -141,19 +142,13 @@
 
   <div class="card" id="agentcard" hidden>
     <h2>Connect an agent</h2>
-    <dl class="grid">
-      <dt>Token</dt><dd class="mono" id="token">—</dd>
-    </dl>
-    <div class="row" style="margin-top:12px">
+    <div class="row">
       <code class="cmd" id="mcpcmd">—</code>
       <button id="copymcp">Copy</button>
     </div>
-    <div class="row" style="margin-top:12px">
-      <button id="claim">I've saved the token</button>
-    </div>
-    <p class="note" id="tokennote">
-      Once you confirm, the token stops being readable over Bluetooth. It stays
-      in <code>guidenco-token.txt</code> on the SD card.
+    <p class="note">
+      Replace <code>$TOKEN</code> with the token from
+      <code>guidenco-token.txt</code> on the SD card's boot partition.
     </p>
   </div>
 
@@ -187,12 +182,11 @@ const STATUS   = '6e6c1001-b5a3-f393-e0a9-e50e24dcca9e';
 const NETWORKS = '6e6c1002-b5a3-f393-e0a9-e50e24dcca9e';
 const SCAN     = '6e6c1003-b5a3-f393-e0a9-e50e24dcca9e';
 const WIFI     = '6e6c1004-b5a3-f393-e0a9-e50e24dcca9e';
-const CLAIM    = '6e6c1005-b5a3-f393-e0a9-e50e24dcca9e';
 
 const $ = id => document.getElementById(id);
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
-let device = null, chars = {}, token = null, lastState = {};
+let device = null, chars = {}, lastState = {};
 
 if (!navigator.bluetooth) {
   $('unsupported').hidden = false;
@@ -209,27 +203,13 @@ function setConnected(on) {
   $('connstate').textContent = on ? 'connected' : 'offline';
   $('connect').disabled = on;
   $('disconnect').disabled = !on;
-  for (const id of ['statuscard', 'urlcard', 'wificard']) $(id).hidden = !on;
-  if (!on) $('agentcard').hidden = true;
+  for (const id of ['statuscard', 'urlcard', 'agentcard', 'wificard']) $(id).hidden = !on;
 }
 
 function renderAgent() {
   const base = lastState.url || (lastState.ip ? `http://${lastState.ip}:8080` : 'http://guidenco.local:8080');
-  const header = token ? ` \\\n  --header "Authorization: Bearer ${token}"` : '';
-  $('mcpcmd').textContent = `claude mcp add --transport http guidenco ${base}/mcp${header}`;
-}
-
-async function readClaim() {
-  if (!chars.claim) return;  // an older bridge without the claim characteristic
-  try {
-    const c = JSON.parse(decoder.decode(await chars.claim.readValue()));
-    token = c.token || token;
-    $('agentcard').hidden = false;
-    $('token').textContent = c.open ? 'none: this bridge has no token set'
-      : (token || 'saved on the SD card (guidenco-token.txt)');
-    $('claim').hidden = c.claimed;
-    renderAgent();
-  } catch (err) { console.warn('claim read failed', err); }
+  $('mcpcmd').textContent =
+    `claude mcp add --transport http guidenco ${base}/mcp \\\n  --header "Authorization: Bearer $TOKEN"`;
 }
 
 function renderStatus(state) {
@@ -301,7 +281,6 @@ $('connect').addEventListener('click', async () => {
     chars.networks = await service.getCharacteristic(NETWORKS);
     chars.scan     = await service.getCharacteristic(SCAN);
     chars.wifi     = await service.getCharacteristic(WIFI);
-    chars.claim    = await service.getCharacteristic(CLAIM).catch(() => null);
 
     await chars.status.startNotifications();
     chars.status.addEventListener('characteristicvaluechanged', event => {
@@ -312,7 +291,6 @@ $('connect').addEventListener('click', async () => {
     setConnected(true);
     say($('connstatus'), `Connected to ${device.name || 'the bridge'}.`, 'ok');
     await readStatus();
-    await readClaim();
     await readNetworks();
   } catch (err) {
     say($('connstatus'),
@@ -362,13 +340,6 @@ $('copymcp').addEventListener('click', async () => {
     $('copymcp').textContent = 'Copied';
     setTimeout(() => { $('copymcp').textContent = 'Copy'; }, 1500);
   } catch { /* clipboard needs a secure context; the text is selectable anyway */ }
-});
-
-$('claim').addEventListener('click', async () => {
-  try {
-    await chars.claim.writeValue(encoder.encode('claim'));
-    await readClaim();
-  } catch (err) { $('tokennote').textContent = `Could not confirm: ${err.message}`; }
 });
 
 $('copy').addEventListener('click', async () => {

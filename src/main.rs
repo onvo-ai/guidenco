@@ -204,13 +204,7 @@ async fn run() {
 
     let setup = if cfg.ble_enabled {
         let (m, h, t) = (manager.clone(), hid.clone(), tunnel_url.clone());
-        let svc = ble::SetupService::new(
-            move || setup_state(&m, &h, &t),
-            &cfg.ble_name,
-            token.clone(),
-            cfg.claimed,
-            Box::new(|| firstboot::save_claim(Path::new(CONFIG_FILE))),
-        );
+        let svc = ble::SetupService::new(move || setup_state(&m, &h, &t), &cfg.ble_name);
         svc.start();
         Some(svc)
     } else {
