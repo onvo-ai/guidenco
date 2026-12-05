@@ -1,21 +1,17 @@
 [Unit]
-Description=guidenco — HDMI capture and USB HID control over HTTP
-After=network.target
+Description=guidenco: HDMI capture and USB keyboard/mouse control over HTTP
+# Bluetooth setup needs BlueZ up; the API itself needs nothing but a socket.
+After=network.target bluetooth.service sys-kernel-config.mount
+Wants=bluetooth.service
 
 [Service]
 Type=simple
-User=root
-WorkingDirectory=/opt/guidenco
-# Bring up the USB HID gadget before the service opens /dev/hidg*.
-# Prefixed with - so a Pi without a usable gadget controller still serves the screen.
-ExecStartPre=-/usr/local/bin/guidenco-hid-setup
-# Clear any stale ffmpeg still holding the capture device after an unclean stop.
-ExecStartPre=-/bin/sh -c 'fuser -k /dev/video0 2>/dev/null; true'
-ExecStart=/usr/bin/python3 /opt/guidenco/main.py
+ExecStart=/usr/local/bin/guidenco
 Restart=always
-RestartSec=5
-Environment=PYTHONUNBUFFERED=1
-EnvironmentFile=/etc/guidenco/config.env
+RestartSec=3
+# Settings live in /etc/guidenco/config.env and /boot/firmware/guidenco.txt,
+# which the binary reads itself; this only adds anything set here by hand.
+EnvironmentFile=-/etc/guidenco/override.env
 
 [Install]
 WantedBy=multi-user.target

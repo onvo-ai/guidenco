@@ -19,30 +19,24 @@ access software at all.
 
 ## Install
 
-Flash Raspberry Pi OS, enable SSH, sign in, and run:
+1. Download `guidenco-<version>-pi-arm64.img.xz` from the
+   [latest release](https://github.com/onvo-ai/guidenco/releases/latest).
+2. Flash it with Raspberry Pi Imager: *Choose OS → Use custom*. Setting Wi-Fi
+   in Imager is optional.
+3. Connect the target's HDMI to the capture adapter and the Pi's USB **data**
+   port to the target, then power the Pi. First boot takes a couple of minutes.
+4. Open <https://onvo-ai.github.io/guidenco/> in Chrome or Edge and connect
+   over Bluetooth. Set Wi-Fi there if you didn't in Imager. The page shows this
+   device's token and the public URL, and gives you the command below.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/onvo-ai/guidenco/main/install.sh | sudo bash
-```
+No SSH, no installer. The image is stock Raspberry Pi OS Lite (64-bit) plus one
+5.7 MB binary, `cloudflared`, a systemd unit and the boot overlays. Capture
+hardware (HDMI-to-CSI adapter or USB capture card) is detected at start.
 
-The installer detects the capture hardware, sets the boot overlays it needs,
-generates an API token, installs the service and starts it, then prints the URLs
-and the token. A reboot is required the first time, because the USB gadget
-overlay only takes effect at boot. Re-running it updates an existing install in
-place and keeps the token and any settings you have changed.
-
-It fetches the code itself, so there is nothing to clone first. From a checkout
-it uses the files next to it instead:
-
-```bash
-git clone https://github.com/onvo-ai/guidenco
-cd guidenco && sudo ./install.sh
-```
-
-Set `GUIDENCO_REF` to install something other than `main` — a branch or a tag.
-
-The Bluetooth setup page for Wi-Fi and the public URL is at
-<https://onvo-ai.github.io/guidenco/>, and needs Chrome or Edge.
+Each device makes its own API token on first boot; none is baked into the
+image. It is shown over Bluetooth until you confirm you've saved it, and is
+always in `guidenco-token.txt` on the SD card's boot partition, which any
+computer can read.
 
 ## Connecting Claude
 
@@ -51,7 +45,8 @@ claude mcp add --transport http guidenco http://<pi>:8080/mcp \
   --header "Authorization: Bearer $TOKEN"
 ```
 
-The token is printed by `install.sh` and lives in `/etc/guidenco/config.env`.
+The token is in `guidenco-token.txt` on the SD card and on the Bluetooth setup
+page.
 The repository also carries a skill in `skill/guidenco/` covering the
 screenshot-act-verify loop and what to check when the bridge misbehaves.
 
@@ -106,8 +101,8 @@ descriptions of the same thing would eventually disagree.
 
 ## Public access
 
-`cloudflared` is installed by the installer. Set `TUNNEL_ENABLED=on` and restart,
-and the bridge gets a `trycloudflare.com` hostname reachable from anywhere:
+The image turns on a Cloudflare quick tunnel by default, so the bridge gets a
+`trycloudflare.com` hostname reachable from anywhere:
 
 ```bash
 claude mcp add --transport http guidenco https://<random>.trycloudflare.com/mcp \
@@ -116,8 +111,9 @@ claude mcp add --transport http guidenco https://<random>.trycloudflare.com/mcp 
 
 Two things to know. The hostname is **new every restart**, which is what the
 Bluetooth setup page is for. And the service **refuses to open a tunnel while
-`API_TOKEN` is empty** — a public URL to an unauthenticated bridge would hand
-keyboard and mouse control of the target to anyone who found it.
+`API_TOKEN` is empty**: a public URL to an unauthenticated bridge would hand
+keyboard and mouse control of the target to anyone who found it. To keep it
+on your network only, put `TUNNEL_ENABLED=off` in `guidenco.txt` on the SD card.
 
 ## Setup over Bluetooth
 
@@ -127,7 +123,9 @@ at all — and read the current tunnel URL, which otherwise there is no way to
 learn.
 
 Host `web/index.html` anywhere with HTTPS (GitHub Pages works), open it, and
-connect. It can set Wi-Fi credentials and shows the live status and tunnel URL.
+connect. It sets Wi-Fi, shows the live status and tunnel URL, and shows the
+token until you press "I've saved the token", after which the token is only on
+the SD card.
 
 **Chrome or Edge only.** Web Bluetooth does not exist in Safari or Firefox, and
 no browser on iOS has it. The Wi-Fi password is write-only over BLE and is never
@@ -172,8 +170,8 @@ Either capture path works:
 
 A Pi Zero has one USB data port. The HID gadget needs it as a *device* port and
 a capture card needs it as a *host* port, and it cannot be both. So on a Zero,
-use the CSI adapter if you want to control the target. The installer warns you
-if you hit this, and `get_status` reports `input.available: false`.
+use the CSI adapter if you want to control the target. `get_status` reports
+`input.available: false` if you hit this.
 
 You also need a USB cable from the Pi's gadget port to the target, and the Pi on
 its own power supply. On a Pi 4 the USB-C port carries both, so the target can
@@ -181,45 +179,36 @@ power it.
 
 ## Configuration
 
-`/etc/guidenco/config.env`. Restart after editing:
-
-```bash
-sudo systemctl restart guidenco
-```
+Settings are read, in order, from built-in defaults, `/etc/guidenco/config.env`,
+`guidenco.txt` on the boot partition (edit it from any computer with the SD card
+in), then the environment. Restart, or power-cycle, after editing.
 
 | Key | Default | |
 |---|---|---|
-| `CAPTURE_TYPE` | detected | `usb`, `csi`, or `test` for a synthetic pattern |
+| `CAPTURE_TYPE` | `auto` | `usb`, `csi`, or `test` for a synthetic pattern |
 | `VIDEO_DEV` | detected | capture device node |
 | `STREAM_W` / `STREAM_H` | `0` | `0` keeps the native size **and enables JPEG passthrough** |
 | `CAPTURE_MAX_W` / `_H` | `1920` / `1080` | ceiling on the probed capture mode |
-| `STREAM_FPS` | `10` | capture frame rate, enforced as a real cap |
+| `STREAM_FPS` | `10` | capture frame rate cap |
 | `CAPTURE_IDLE_TIMEOUT_S` | `300` | how long the pipeline stays warm after the last request |
 | `CAPTURE_WARMUP_S` | `20` | how long to wait for a frame, covering a cold start |
 | `ACTION_SETTLE_MS` | `400` | pause before a `return_frame` screenshot, so the target has redrawn |
 | `API_PORT` | `8080` | |
-| `API_TOKEN` | generated | blank disables authentication entirely |
+| `API_TOKEN` | generated on first boot | blank disables authentication entirely |
 | `HID_ENABLED` | `auto` | `auto`, `on` (missing gadget is an error), `off` |
 | `MOUSE_SMOOTH` | `on` | `off` for instant pointer jumps |
-| `TUNNEL_ENABLED` | `off` | `on` publishes a public Cloudflare URL |
+| `TUNNEL_ENABLED` | `on` in the image | publishes a public Cloudflare URL |
 | `BLE_ENABLED` | `on` | Bluetooth setup service |
 | `BLE_NAME` | `guidenco` | how it appears in the browser's pairing dialog |
 
-Re-running the installer keeps an existing config and adds any keys it is
-missing, so an upgrade never silently falls back to defaults you did not choose.
-
 ### Security
 
-Anything that can reach this port can type on and click the target machine. The
-installer generates a token for that reason; clearing `API_TOKEN` disables
-authentication completely.
+Anything that can reach this port can type on and click the target machine.
+Each device generates its own token on first boot for that reason; clearing
+`API_TOKEN` disables authentication completely.
 
 On the LAN the token travels in plain HTTP, so treat that as a trusted-network
-service — or reach it over SSH instead:
-
-```bash
-ssh -L 8080:localhost:8080 pi@<pi>
-```
+service, or use the tunnel, which is HTTPS.
 
 The Cloudflare tunnel is HTTPS end to end, so the token is not exposed in
 transit there. It does put the bridge on the public internet, which is why a
@@ -230,21 +219,23 @@ the API before it has credentials. Neither reveals anything about the target.
 
 ## How it works
 
+One Rust binary, about 5.7 MB, using ~6 MB of RAM when idle.
+
 ```
-capture/   ffmpeg reads the capture device and keeps the latest JPEG,
-           restarting itself if the HDMI signal drops or changes resolution.
-           letterbox.py finds the screen within the frame when the source's
-           aspect ratio differs from the capture device's. edid.py builds the
-           EDID a CSI adapter advertises, so the checksums are computed rather
-           than pasted.
-api/       the MCP endpoint, the read-only routes, the Cloudflare tunnel,
-           and network detection.
-ble/       the Bluetooth setup service. service.py holds the behaviour and has
-           no D-Bus in it; bluez.py is the BlueZ plumbing, so the logic stays
-           testable on a machine with no Bluetooth.
-hid/       turns intent into USB HID reports, including the eased motion.
-skill/     a Claude skill describing how to use the bridge well.
-web/       the Web Bluetooth setup page. Host it separately.
+src/capture/  V4L2 capture, on demand. A USB card's MJPEG is passed through
+              untouched; the CSI adapter's raw UYVY is scaled and JPEG-encoded
+              with libjpeg-turbo. letterbox.rs finds the screen inside the
+              frame. edid.rs builds the EDID a CSI adapter advertises.
+src/api/      the MCP endpoint, the read-only routes and network detection.
+src/ble/      the Bluetooth setup service. mod.rs holds the behaviour and is
+              tested without Bluetooth; peripheral.rs is the BlueZ plumbing.
+src/hid/      the USB gadget, and intent turned into HID reports, including
+              eased motion.
+src/tunnel.rs the Cloudflare quick tunnel.
+src/firstboot.rs  the per-device token and radio unblocking.
+image/        turns stock Raspberry Pi OS Lite into the flashable image.
+skill/        a Claude skill describing how to use the bridge well.
+web/          the Web Bluetooth setup page. Host it separately.
 ```
 
 **The HDMI link is negotiated at startup, before any of that.** A CSI adapter
@@ -256,8 +247,8 @@ in the logs. `/health` reports whether it went out and whether a signal came
 back, which is the difference between "nobody has asked for a frame yet" and
 "there is no cable".
 
-The EDID itself is generated by `capture/edid.py` and written to
-`/etc/guidenco/edid_1080p30.hex` at install. It deliberately does not advertise
+The EDID is built in code (`src/capture/edid.rs`), so its checksums are
+computed rather than pasted. It deliberately does not advertise
 1080p60: the Pi Zero 2 W wires two CSI lanes to the adapter, which carries
 1080p30 and not 1080p60, so a source allowed to choose the faster mode sends a
 signal that cannot be carried.
@@ -271,21 +262,17 @@ while an on-demand one returns an image captured *after* you asked, which is
 what "what is on screen now" has to mean if the next thing you do is click on
 it.
 
-`STREAM_FPS` is enforced with an ffmpeg `fps` filter. Passing `-framerate` on a
-rawvideo input only declares what the input is; without the filter ffmpeg
-encodes every frame the device produces, at the source's rate, regardless.
-
 **Coordinates are measured against the screen, not the frame.** A capture card
 delivers its own fixed resolution, so a 1512x982 desktop mirrored to a 1080p
 card arrives as 1662x1080 of picture with 128px black bars either side. Pointer
 position reaches the target as a fraction of *its* screen, so measuring across
 the whole frame puts every click off by up to a bar-width — zero error at the
 centre, growing towards the edges, which is the worst shape a bug can have:
-it looks like it works. ffmpeg's cropdetect finds the real area on a single
-frame at startup and once a minute after, never per frame.
+it looks like it works. The real area is found on a single frame at startup
+and once a minute after, never per frame.
 
-**Frames are never decoded.** A USB capture card already emits MJPEG, so ffmpeg
-copies frames through with `-c:v copy` — no decode, no scale, no re-encode. The
+**Frames are never decoded.** A USB capture card already emits MJPEG, so frames
+are copied straight through: no decode, no scale, no re-encode. The
 service sits near 0% CPU while capturing, and a screenshot is a memory read.
 Setting `STREAM_W`/`STREAM_H` forces a re-encode and gives that up. The CSI
 adapter is the one path that must encode, since the TC358743 emits raw UYVY.
@@ -300,28 +287,28 @@ the card's own JPEG removes all of it.
 
 ## Development
 
-No dependencies — Python standard library only. The synthetic capture backend
-means the whole thing runs on a laptop with no Pi and no ffmpeg:
+The synthetic capture backend means the whole thing runs on a laptop with no
+Pi and no capture hardware:
 
 ```bash
-CAPTURE_TYPE=test API_PORT=8080 python3 main.py
+CAPTURE_TYPE=test HID_ENABLED=off BLE_ENABLED=off TUNNEL_ENABLED=off API_TOKEN=dev cargo run
+cargo test                         # add --no-default-features to build without BlueZ
+ci/smoke.sh target/release/guidenco  # drives a running binary over HTTP and MCP
 ```
 
-```bash
-python3 -m unittest discover -s tests -t . -v
-```
+The suite covers the MCP protocol, the read-only routes, auth, the motion curve
+and key parsing (with a fake HID sink that records every report), the EDID
+against a golden copy, letterbox detection, Bluetooth setup and first-boot token
+handling.
 
-The suite covers the MCP protocol on the wire, the read-only routes, auth, the
-motion curve and key parsing, using a fake HID sink that records every report.
-It speaks MCP over a real socket rather than calling handlers directly, so the
-transport requirements — status codes, session headers, Origin checks — are
-genuinely exercised.
-
-Two checks run separately, so the suite itself stays dependency-free: the served
-OpenAPI document against `openapi-spec-validator`, and the MCP endpoint against
-the official `mcp` SDK client.
+CI (`.github/workflows/build.yml`) runs the tests, cross-compiles for the Pi
+(aarch64), smoke-tests that binary under QEMU, and builds the SD image on every
+push. Pushing a `v*` tag publishes the image and binary as a release.
 
 ## Troubleshooting
+
+These need a shell on the Pi (SSH is off in the image; enable it in Imager if you
+want one). Most of the same answers are in `/health` and `get_status`.
 
 ```bash
 journalctl -u guidenco -f          # what the service is doing

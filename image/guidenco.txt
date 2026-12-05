@@ -1,0 +1,17 @@
+# guidenco settings, read at every start. Remove the # from a line to use it.
+# These override /etc/guidenco/config.env on the device.
+#
+# Your device's API token is in guidenco-token.txt, next to this file, after
+# its first boot. To set your own instead:
+#API_TOKEN=
+#
+# Turn the public Cloudflare URL off (the API is then only on your network):
+#TUNNEL_ENABLED=off
+#
+# Turn Bluetooth setup off once Wi-Fi is set:
+#BLE_ENABLED=off
+#BLE_NAME=guidenco
+#
+# Force a capture source instead of detecting it: csi, usb or test
+#CAPTURE_TYPE=auto
+#API_PORT=8080

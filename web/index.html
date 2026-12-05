@@ -85,18 +85,18 @@
 
   <div class="card">
     <h2>Install</h2>
-    <p class="note" style="margin-top:0">
-      Flash Raspberry Pi OS, enable SSH and sign in, then run this once:
-    </p>
-    <div class="row">
-      <code class="cmd" id="installcmd">curl -fsSL https://raw.githubusercontent.com/onvo-ai/guidenco/main/install.sh | sudo bash</code>
-      <button id="copycmd">Copy</button>
-    </div>
+    <ol class="note" style="margin-top:0; padding-left:20px">
+      <li>Download <code>guidenco-…-pi-arm64.img.xz</code> from the
+        <a href="https://github.com/onvo-ai/guidenco/releases/latest" target="_blank" rel="noopener">latest release</a>.</li>
+      <li>Flash it with Raspberry Pi Imager (<em>Choose OS → Use custom</em>).
+        Setting Wi-Fi there is optional; you can do it below instead.</li>
+      <li>Plug the target's HDMI into the capture adapter and the Pi's USB data
+        port into the target, then power it on. The first boot takes a couple
+        of minutes.</li>
+    </ol>
     <p class="note">
-      It works out which capture device you have, sets the boot overlays, and
-      starts the service. Reboot when it finishes — the USB gadget that types and
-      moves the mouse only appears at boot. After that the Pi advertises itself
-      over Bluetooth and you can set it up below, no network needed.
+      Each Pi makes its own API token on first boot. Read it below, or from
+      <code>guidenco-token.txt</code> on the SD card.
     </p>
   </div>
 
@@ -139,6 +139,24 @@
     </p>
   </div>
 
+  <div class="card" id="agentcard" hidden>
+    <h2>Connect an agent</h2>
+    <dl class="grid">
+      <dt>Token</dt><dd class="mono" id="token">—</dd>
+    </dl>
+    <div class="row" style="margin-top:12px">
+      <code class="cmd" id="mcpcmd">—</code>
+      <button id="copymcp">Copy</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="claim">I've saved the token</button>
+    </div>
+    <p class="note" id="tokennote">
+      Once you confirm, the token stops being readable over Bluetooth. It stays
+      in <code>guidenco-token.txt</code> on the SD card.
+    </p>
+  </div>
+
   <div class="card" id="wificard" hidden>
     <h2>Wi-Fi</h2>
     <div class="row">
@@ -169,11 +187,12 @@ const STATUS   = '6e6c1001-b5a3-f393-e0a9-e50e24dcca9e';
 const NETWORKS = '6e6c1002-b5a3-f393-e0a9-e50e24dcca9e';
 const SCAN     = '6e6c1003-b5a3-f393-e0a9-e50e24dcca9e';
 const WIFI     = '6e6c1004-b5a3-f393-e0a9-e50e24dcca9e';
+const CLAIM    = '6e6c1005-b5a3-f393-e0a9-e50e24dcca9e';
 
 const $ = id => document.getElementById(id);
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
-let device = null, chars = {};
+let device = null, chars = {}, token = null, lastState = {};
 
 if (!navigator.bluetooth) {
   $('unsupported').hidden = false;
@@ -191,9 +210,31 @@ function setConnected(on) {
   $('connect').disabled = on;
   $('disconnect').disabled = !on;
   for (const id of ['statuscard', 'urlcard', 'wificard']) $(id).hidden = !on;
+  if (!on) $('agentcard').hidden = true;
+}
+
+function renderAgent() {
+  const base = lastState.url || (lastState.ip ? `http://${lastState.ip}:8080` : 'http://guidenco.local:8080');
+  const header = token ? ` \\\n  --header "Authorization: Bearer ${token}"` : '';
+  $('mcpcmd').textContent = `claude mcp add --transport http guidenco ${base}/mcp${header}`;
+}
+
+async function readClaim() {
+  if (!chars.claim) return;  // an older bridge without the claim characteristic
+  try {
+    const c = JSON.parse(decoder.decode(await chars.claim.readValue()));
+    token = c.token || token;
+    $('agentcard').hidden = false;
+    $('token').textContent = c.open ? 'none: this bridge has no token set'
+      : (token || 'saved on the SD card (guidenco-token.txt)');
+    $('claim').hidden = c.claimed;
+    renderAgent();
+  } catch (err) { console.warn('claim read failed', err); }
 }
 
 function renderStatus(state) {
+  lastState = state;
+  renderAgent();
   $('s-host').textContent = state.host ?? '—';
   const net = state.net === 'wifi'
     ? `wifi · ${state.ssid ?? 'unknown'}${state.signal != null ? ` · ${state.signal} dBm` : ''}`
@@ -260,6 +301,7 @@ $('connect').addEventListener('click', async () => {
     chars.networks = await service.getCharacteristic(NETWORKS);
     chars.scan     = await service.getCharacteristic(SCAN);
     chars.wifi     = await service.getCharacteristic(WIFI);
+    chars.claim    = await service.getCharacteristic(CLAIM).catch(() => null);
 
     await chars.status.startNotifications();
     chars.status.addEventListener('characteristicvaluechanged', event => {
@@ -270,6 +312,7 @@ $('connect').addEventListener('click', async () => {
     setConnected(true);
     say($('connstatus'), `Connected to ${device.name || 'the bridge'}.`, 'ok');
     await readStatus();
+    await readClaim();
     await readNetworks();
   } catch (err) {
     say($('connstatus'),
@@ -313,14 +356,19 @@ $('join').addEventListener('click', async () => {
   }
 });
 
-// The install command is useful before any Bluetooth connection exists, so this
-// listener is bound outside everything that waits on one.
-$('copycmd').addEventListener('click', async () => {
+$('copymcp').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText($('installcmd').textContent.trim());
-    $('copycmd').textContent = 'Copied';
-    setTimeout(() => { $('copycmd').textContent = 'Copy'; }, 1500);
+    await navigator.clipboard.writeText($('mcpcmd').textContent.trim());
+    $('copymcp').textContent = 'Copied';
+    setTimeout(() => { $('copymcp').textContent = 'Copy'; }, 1500);
   } catch { /* clipboard needs a secure context; the text is selectable anyway */ }
+});
+
+$('claim').addEventListener('click', async () => {
+  try {
+    await chars.claim.writeValue(encoder.encode('claim'));
+    await readClaim();
+  } catch (err) { $('tokennote').textContent = `Could not confirm: ${err.message}`; }
 });
 
 $('copy').addEventListener('click', async () => {

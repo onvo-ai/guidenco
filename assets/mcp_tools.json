@@ -1,0 +1,307 @@
+[
+  {
+    "name": "screenshot",
+    "title": "Take a screenshot",
+    "description": "Capture what the target machine is displaying right now. The image is taken when you ask, not read from a cache, so it always reflects the current screen. Call this before acting, and again afterwards to check the result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_status",
+    "title": "Bridge status",
+    "description": "Screen dimensions, whether input is available, and which network the bridge is on. Useful when something is not responding.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "move_mouse",
+    "title": "Move the pointer",
+    "description": "Move the pointer without pressing anything.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "y": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "smooth": {
+          "type": "boolean",
+          "description": "Glide the pointer to the target instead of jumping. Defaults to true. Leave it alone unless you need speed over realism: many applications only fire hover states, open hover menus or recognise a drag when they observe motion."
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        }
+      }
+    }
+  },
+  {
+    "name": "click",
+    "title": "Click",
+    "description": "Move to a point and click there.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "y": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "smooth": {
+          "type": "boolean",
+          "description": "Glide the pointer to the target instead of jumping. Defaults to true. Leave it alone unless you need speed over realism: many applications only fire hover states, open hover menus or recognise a drag when they observe motion."
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        },
+        "button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ],
+          "default": "left"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "default": 1,
+          "description": "2 for a double click, 3 for a triple."
+        }
+      }
+    }
+  },
+  {
+    "name": "drag",
+    "title": "Drag",
+    "description": "Press at one point, move, release at another. Use for drag-and-drop, selecting text, and sliders.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "from_x",
+        "from_y",
+        "to_x",
+        "to_y"
+      ],
+      "properties": {
+        "from_x": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "from_y": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "to_x": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "to_y": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ],
+          "default": "left"
+        },
+        "smooth": {
+          "type": "boolean",
+          "description": "Glide the pointer to the target instead of jumping. Defaults to true. Leave it alone unless you need speed over realism: many applications only fire hover states, open hover menus or recognise a drag when they observe motion."
+        }
+      }
+    }
+  },
+  {
+    "name": "scroll",
+    "title": "Scroll",
+    "description": "Scroll the wheel at a point.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "amount"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "y": {
+          "type": "number",
+          "description": "Pixel position in the most recent screenshot, origin top-left."
+        },
+        "smooth": {
+          "type": "boolean",
+          "description": "Glide the pointer to the target instead of jumping. Defaults to true. Leave it alone unless you need speed over realism: many applications only fire hover states, open hover menus or recognise a drag when they observe motion."
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Signed notches: positive scrolls up, negative down."
+        }
+      }
+    }
+  },
+  {
+    "name": "type_text",
+    "title": "Type text",
+    "description": "Type a string into whatever has keyboard focus — click the field first. US layout; unmappable characters are skipped and reported. Use press_key for Return, Tab and shortcuts.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        }
+      }
+    }
+  },
+  {
+    "name": "press_key",
+    "title": "Press a key",
+    "description": "Press one key or a combination. Modifiers join with '+': ctrl, shift, alt (option), cmd (command, super, win). Named keys include Return, Escape, Tab, Backspace, Delete, Home, End, PageUp, PageDown, the arrows and F1-F24.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "examples": [
+            "Return",
+            "ctrl+c",
+            "cmd+shift+4",
+            "alt+Tab"
+          ]
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        }
+      }
+    }
+  },
+  {
+    "name": "batch",
+    "title": "Run several actions",
+    "description": "Run a list of actions in order, in one call. Every action here is a network round trip on its own, so anything you can plan ahead — a sequence of strokes, filling a form, a menu path — belongs in one batch. Stops at the first failure and tells you how far it got, because later actions almost always assume the earlier ones landed. Use a 'wait' step wherever something has to appear before the next action can land: a launcher, a menu, a dialog. Coordinates are pixels in the most recent screenshot, so do not batch past a point where the screen moves somewhere you have not seen.",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "actions"
+      ],
+      "properties": {
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "description": "Each item is one action's arguments plus an 'action' naming the tool. The exception is {\"action\": \"wait\", \"seconds\": n}, which pauses (at most 10s per step, 30s per batch).",
+          "items": {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "move_mouse",
+                  "click",
+                  "drag",
+                  "scroll",
+                  "type_text",
+                  "press_key",
+                  "wait"
+                ]
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10.0,
+                "description": "For 'wait' only."
+              }
+            }
+          }
+        },
+        "return_frame": {
+          "type": "boolean",
+          "description": "Return a screenshot taken after this action, so you can see what it did without a second call. Worth it whenever the next thing you would do is look."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long to let the screen settle before the return_frame screenshot, in milliseconds. Defaults to 400, which covers an ordinary redraw. Raise it for an application that is slow to react — a frame taken too early shows the screen as it was and reads as though nothing happened."
+        }
+      }
+    }
+  }
+]
