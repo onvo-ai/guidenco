@@ -65,7 +65,9 @@ jobs:
 
   image:
     needs: [test, arm64]
-    runs-on: ubuntu-22.04
+    # 24.04 for e2fsprogs 1.47: Trixie's root filesystem uses ext4 features
+    # (orphan_file) that 22.04's e2fsck refuses to touch.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
