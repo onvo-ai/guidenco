@@ -1,0 +1,43 @@
+[package]
+name = "guidenco"
+version = "4.0.0"
+edition = "2021"
+rust-version = "1.80"
+description = "See and control a machine through its HDMI output and a USB HID gadget"
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "process", "io-util", "signal", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+base64 = "0.22"
+bytes = "1"
+memchr = "2"
+libc = "0.2"
+nix = { version = "0.29", features = ["ioctl", "poll", "mman", "net", "fs", "hostname"] }
+turbojpeg = { version = "1", default-features = false, features = ["cmake", "require-simd"] }
+fast_image_resize = { version = "5", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+getrandom = "0.2"
+bluer = { version = "0.17", default-features = false, features = ["bluetoothd"], optional = true }
+libdbus-sys = { version = "0.2", features = ["vendored"], optional = true }
+
+[features]
+default = ["ble"]
+ble = ["dep:bluer", "dep:libdbus-sys"]
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "process", "io-util", "test-util"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

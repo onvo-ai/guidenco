@@ -23,8 +23,7 @@ claude mcp add --transport http guidenco http://<pi-address>:8080/mcp \
   --header "Authorization: Bearer $GUIDENCO_TOKEN"
 ```
 
-The token is printed by `install.sh` and stored in `/etc/guidenco/config.env` on
-the Pi. If the bridge is running a Cloudflare tunnel, use the tunnel URL instead
+The token is in `guidenco-token.txt` on the Pi's SD card (boot partition). If the bridge is running a Cloudflare tunnel, use the tunnel URL instead
 and it will work from anywhere — but **that URL changes every time the bridge
 restarts**. Read the current one from the Bluetooth setup page, or from
 `GET /health` if you can still reach the Pi directly.

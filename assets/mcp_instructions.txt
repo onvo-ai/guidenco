@@ -1,0 +1,7 @@
+This controls a physical machine through a Raspberry Pi wired between it and its monitor. The Pi captures HDMI output and acts as a USB keyboard and mouse, so nothing runs on the target and there is no API into it — the screen is the only source of truth.
+
+Work in a loop: take a screenshot, decide what to do from what you see, act, then screenshot again to confirm it worked. Do not assume an action succeeded.
+
+Coordinates are pixels in the screenshot you were just given, origin top-left. Read a position off the image and pass it back unchanged.
+
+Typing goes to whatever currently has keyboard focus, so click the field first. The keyboard is a US layout.
